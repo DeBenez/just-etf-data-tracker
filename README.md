@@ -46,10 +46,11 @@ avoids publishing a partial current-month result.
 - Dependencies listed in `requirements.txt` (`pandas` and
   [`justetf-scraping`](https://github.com/druzsan/justetf-scraping))
 
-The included runner creates a local `.venv` virtual environment and installs
-the Python dependencies automatically on its first run. Its calculation of
-the previous month's last day uses macOS `date` syntax, so it is intended for
-macOS (not Linux or Windows).
+The included runner finds a working `python3` or `python` interpreter, creates
+the local `.venv` virtual environment, and installs missing dependencies. It
+repairs `.venv` if its Python interpreter is no longer usable. Its calculation
+of the previous month's last day uses macOS `date` syntax, so it is intended
+for macOS (not Linux or Windows).
 
 ## Quick start
 
@@ -72,8 +73,8 @@ controls download attempts per instrument and defaults to `3`.
 
 The command will:
 
-- create `.venv` if needed;
-- install dependencies from `requirements.txt` when it creates `.venv`;
+- create or repair `.venv` if needed;
+- install dependencies from `requirements.txt` if they are missing;
 - update `output/db_HistoryMonthly.csv` from `input/instruments.csv` and `input/weights.csv`;
 - update `output/db_HistoryBenchmark.csv` from `input/benchmark_instruments.csv`.
 

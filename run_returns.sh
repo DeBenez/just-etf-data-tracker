@@ -21,6 +21,7 @@ START_DATE="2024-09-01"
 END_DATE=""
 OUTPUT_DIR="output"
 RETRIES=3
+BOOTSTRAP_PYTHON=""
 
 usage() {
   echo "Usage: $0 [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--output-dir DIR] [--retries N]"
@@ -75,14 +76,35 @@ on_error() {
 }
 trap 'on_error $LINENO' ERR
 
-if [ ! -x "$VENV_PYTHON" ]; then
-  if ! command -v python3 >/dev/null 2>&1; then
-    echo "[ERROR] Python 3 is required to create $VENV_DIR, but python3 was not found."
+find_python() {
+  local candidate
+  for candidate in python3 python; do
+    if command -v "$candidate" >/dev/null 2>&1 \
+      && "$candidate" -c 'import sys; raise SystemExit(sys.version_info.major != 3)' >/dev/null 2>&1; then
+      BOOTSTRAP_PYTHON="$(command -v "$candidate")"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if [ ! -x "$VENV_PYTHON" ] \
+  || ! "$VENV_PYTHON" -c 'import sys; raise SystemExit(sys.version_info.major != 3)' >/dev/null 2>&1; then
+  if ! find_python; then
+    echo "[ERROR] A working Python 3 interpreter was not found (checked python3 and python)."
     exit 1
   fi
 
-  echo "[INFO] Creating local Python environment in $VENV_DIR..."
-  python3 -m venv "$VENV_DIR"
+  if [ -e "$VENV_DIR" ]; then
+    echo "[INFO] Repairing local Python environment in $VENV_DIR with $BOOTSTRAP_PYTHON..."
+    "$BOOTSTRAP_PYTHON" -m venv --clear "$VENV_DIR"
+  else
+    echo "[INFO] Creating local Python environment in $VENV_DIR with $BOOTSTRAP_PYTHON..."
+    "$BOOTSTRAP_PYTHON" -m venv "$VENV_DIR"
+  fi
+fi
+
+if ! "$VENV_PYTHON" -c 'import pandas, justetf_scraping' >/dev/null 2>&1; then
   if [ ! -f "$REQUIREMENTS_FILE" ]; then
     echo "[ERROR] Missing $REQUIREMENTS_FILE in $SCRIPT_DIR."
     exit 1
@@ -90,7 +112,7 @@ if [ ! -x "$VENV_PYTHON" ]; then
   echo "[INFO] Installing dependencies from $REQUIREMENTS_FILE..."
   "$VENV_PYTHON" -m pip install -r "$REQUIREMENTS_FILE"
 else
-  echo "[INFO] Reusing local Python environment: $VENV_DIR"
+  echo "[INFO] Using local Python environment: $VENV_DIR"
 fi
 
 # Use the virtual environment interpreter directly instead of depending on
